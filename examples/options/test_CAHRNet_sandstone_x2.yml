@@ -1,0 +1,51 @@
+name: CAHRNet_sandstone2D_x2
+model_type: SRModel
+scale: 2
+num_gpu: 1  # set num_gpu: 0 for CPU mode
+manual_seed: 10
+
+logger:
+  print_freq: 100
+  save_checkpoint_freq: !!float 5e3
+  use_tb_logger: false
+  wandb:
+    project: ~
+    resume_id: ~
+
+datasets:
+  test_1:
+    name: sandstone2D_test
+    type: PairedImageDataset
+    dataroot_gt: ./RockDataSet/DeepRockSR_test/sandstone2D/sandstone2D_test_HR
+    dataroot_lq: ./RockDataSet/DeepRockSR_test/sandstone2D/sandstone2D_test_LR_default_X2
+    io_backend:
+      type: disk
+
+network_g:
+  type: CAHRNet
+  n_resblocks: 24
+  n_resgroups: 1
+  n_colors: 3
+  n_feats: 60
+  scale: 2
+  res_scale: 1.0
+  share_num: 4
+
+path:
+  # Replace with your full trained checkpoint if reproducing benchmark tables
+  pretrain_network_g: ./weights/CAHRNet_x2_example.pth
+  strict_load_g: true
+  param_key_g: 'params_ema'
+
+val:
+  save_img: true
+  suffix: ~
+  metrics:
+    psnr:
+      type: calculate_psnr
+      crop_border: 2
+      test_y_channel: true
+    ssim:
+      type: calculate_ssim
+      crop_border: 2
+      test_y_channel: true
