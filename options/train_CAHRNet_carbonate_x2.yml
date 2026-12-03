@@ -1,20 +1,19 @@
-name: CAHRNet_sandstone2D_x4
+name: CAHRNet_carbonate2D_x2
 model_type: SRModel
-scale: 4
+scale: 2
 num_gpu: 1
 manual_seed: 10
 
 datasets:
   train:
-    name: DeepRockSR_sandstone2D_train
+    name: DeepRockSR_carbonate2D_train
     type: PairedImageDataset
-    dataroot_gt: ./RockDataSet/DeepRockSR_train/sandstone2D/sandstone2D_train_HR
-    dataroot_lq: ./RockDataSet/DeepRockSR_train/sandstone2D/sandstone2D_train_LR_default_X4
-    filename_tmpl: '{}x4'
+    dataroot_gt: ./RockDataSet/DeepRockSR_train/carbonate2D/carbonate2D_train_HR
+    dataroot_lq: ./RockDataSet/DeepRockSR_train/carbonate2D/carbonate2D_train_LR_default_X2
     io_backend:
       type: disk
 
-    gt_size: 256
+    gt_size: 128
     # Data augmentation
     use_hflip: true
     use_rot: true
@@ -23,15 +22,14 @@ datasets:
     use_shuffle: true
     num_worker_per_gpu: 6
     batch_size_per_gpu: 4
-    accum_iter: 4
     dataset_enlarge_ratio: 1
     prefetch_mode: ~
 
   val:
-    name: DeepRockSR_sandstone2D_test
+    name: DeepRockSR_carbonate2D_test
     type: PairedImageDataset
-    dataroot_gt: ./RockDataSet/DeepRockSR_test/sandstone2D/sandstone2D_test_HR
-    dataroot_lq: ./RockDataSet/DeepRockSR_test/sandstone2D/sandstone2D_test_LR_default_X4
+    dataroot_gt: ./RockDataSet/DeepRockSR_test/carbonate2D/carbonate2D_test_HR
+    dataroot_lq: ./RockDataSet/DeepRockSR_test/carbonate2D/carbonate2D_test_LR_default_X2
     io_backend:
       type: disk
 
@@ -41,7 +39,7 @@ network_g:
   n_resgroups: 1
   n_colors: 3
   n_feats: 60
-  scale: 4
+  scale: 2
   res_scale: 1.0
   share_num: 4
 
@@ -79,11 +77,11 @@ val:
   metrics:
     psnr:
       type: calculate_psnr
-      crop_border: 4
+      crop_border: 2
       test_y_channel: true
     ssim:
       type: calculate_ssim
-      crop_border: 4
+      crop_border: 2
       test_y_channel: true
 
 logger:

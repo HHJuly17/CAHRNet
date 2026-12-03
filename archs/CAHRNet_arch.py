@@ -12,7 +12,7 @@ except ImportError:
 
 
 class LKAT(nn.Module):
-    """Large-Kernel Attention Tail module using decomposed depthwise convolutions."""
+    """Large-Kernel Attention module using factorized depthwise convolutions."""
 
     def __init__(self, dim):
         super().__init__()
@@ -36,8 +36,8 @@ class LKAT(nn.Module):
         return u * attn
 
 
-class HGAR(nn.Module):
-    """High-Pass Gated Attention Refinement module combining large-kernel attention and high-frequency residual modulation."""
+class HPAR(nn.Module):
+    """High-Pass Attention Refinement (HPAR) combining large-kernel attention and local high-pass modulation."""
 
     def __init__(self, dim):
         super().__init__()
@@ -56,7 +56,7 @@ class HGAR(nn.Module):
 
         hidden_dim = max(dim // 4, 8)
 
-        # Frequency-aware attention gate
+        # Spatial high-pass attention gate (P_g)
         self.freq_gate = nn.Sequential(
             nn.Conv2d(dim, hidden_dim, kernel_size=1),
             nn.GELU(),
@@ -73,7 +73,7 @@ class HGAR(nn.Module):
             nn.Sigmoid(),
         )
 
-        # High-frequency feature projection
+        # High-frequency feature projection (P_h)
         self.freq_proj = nn.Sequential(
             nn.Conv2d(dim, dim, kernel_size=1),
             nn.GELU(),
@@ -81,9 +81,9 @@ class HGAR(nn.Module):
             nn.Conv2d(dim, dim, kernel_size=1),
         )
 
-        # Learnable channel-wise frequency modulation and global residual strength
+        # Learnable channel-wise high-pass modulation (alpha) and additive scaling (rho)
         self.alpha_raw = nn.Parameter(torch.zeros(1, dim, 1, 1))
-        self.gamma_raw = nn.Parameter(torch.tensor(0.0))
+        self.rho_raw = nn.Parameter(torch.tensor(0.0))
 
     def forward(self, x):
         u = x
@@ -92,25 +92,25 @@ class HGAR(nn.Module):
         attn = self.conv_spatial(attn)
         attn = self.conv1(attn)
 
-        # Extract local high-frequency residual via average pooling
+        # Extract local high-pass residual via 3x3 average pooling subtraction
         low = F.avg_pool2d(x, kernel_size=3, stride=1, padding=1)
         high = x - low
 
         freq_feat = self.freq_proj(high)
         alpha = 0.2 * torch.tanh(self.alpha_raw)
-        gamma = 0.5 * torch.sigmoid(self.gamma_raw)
+        rho = 0.5 * torch.sigmoid(self.rho_raw)
         freq_gate = self.freq_gate(high)
 
         attn = attn * (1.0 + alpha * (2.0 * freq_gate - 1.0))
-        return u * attn + gamma * freq_feat
+        return u * attn + rho * freq_feat
 
 
 class ADPF(nn.Module):
-    """Adaptive Dual-Path Fusion tail combining HGAR main branch and LKAT structural compensation."""
+    """Adaptive Detail-Preserving Fusion (ADPF) combining HPAR with a parallel large-kernel residual branch."""
 
     def __init__(self, dim):
         super().__init__()
-        self.hgar = HGAR(dim)
+        self.hpar = HPAR(dim)
         self.lkat = LKAT(dim)
 
         hidden = max(dim // 4, 8)
@@ -124,14 +124,14 @@ class ADPF(nn.Module):
         self.beta_raw = nn.Parameter(torch.tensor(-3.0))
 
     def forward(self, x):
-        hgar_out = self.hgar(x)
+        hpar_out = self.hpar(x)
         lkat_out = self.lkat(x)
         lkat_res = lkat_out - x
 
         beta = torch.sigmoid(self.beta_raw)
-        fusion_gate = self.mix_gate(torch.cat([hgar_out, lkat_res], dim=1))
+        fusion_gate = self.mix_gate(torch.cat([hpar_out, lkat_res], dim=1))
         compensation = beta * fusion_gate * lkat_res
-        return hgar_out + compensation
+        return hpar_out + compensation
 
 
 class LayerNorm(nn.Module):
@@ -178,7 +178,7 @@ class SGAB(nn.Module):
 
 
 class CSCA(nn.Module):
-    """Cross-Stage Shared Context Attention with multi-scale grouped large-kernel branches and local refinement."""
+    """Cross-Block Shared Context Aggregation (CSCA) with multi-scale grouped large-kernel branches and Local Depthwise Refinement (LDR)."""
 
     def __init__(self, n_feats):
         super().__init__()
@@ -278,9 +278,9 @@ class HFRB(nn.Module):
 
 
 class ResGroup(nn.Module):
-    """Residual group of HFRB blocks with periodic attention reset and ADPF tail."""
+    """Residual group of HFRB blocks with periodic attention reset and terminal ADPF module."""
 
-    def __init__(self, n_resblocks, n_feats, res_scale=1.0, share_num=2):
+    def __init__(self, n_resblocks, n_feats, res_scale=1.0, share_num=4):
         super().__init__()
         self.share_num = share_num
         self.res_scale = res_scale
@@ -317,13 +317,18 @@ class MeanShift(nn.Conv2d):
 
 
 def _remap_legacy_state_dict(state_dict):
-    """Map legacy '.body_t.felka.' or '.body_t.fgar.' keys to '.body_t.hgar.' when loading older checkpoints."""
-    has_hgar = any('.body_t.hgar.' in k for k in state_dict)
-    if has_hgar:
+    """Map legacy '.body_t.{felka,fgar,hgar}.' keys and '.gamma_raw' to '.body_t.hpar.' and '.rho_raw'."""
+    has_hpar = any('.body_t.hpar.' in k for k in state_dict)
+    if has_hpar:
         return state_dict
     remapped = {}
     for k, v in state_dict.items():
-        new_k = k.replace('.body_t.felka.', '.body_t.hgar.').replace('.body_t.fgar.', '.body_t.hgar.')
+        new_k = (
+            k.replace('.body_t.felka.', '.body_t.hpar.')
+            .replace('.body_t.fgar.', '.body_t.hpar.')
+            .replace('.body_t.hgar.', '.body_t.hpar.')
+            .replace('.body_t.hpar.gamma_raw', '.body_t.hpar.rho_raw')
+        )
         remapped[new_k] = v
     return remapped
 

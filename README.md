@@ -10,9 +10,9 @@ Official PyTorch implementation for the manuscript:
 
 ## 1. Purpose
 
-**CAHRNet** (Cross-Block Attention and High-Pass Refinement Network) is a deep learning super-resolution network designed for 2D digital rock CT images (carbonate and sandstone rocks) at ×2 and ×4 upscaling factors. It combines:
-- **HFRB** (High-Frequency Refinement Block), pairing **CSCA** (Cross-Stage Shared Context Attention) with **SGAB** (Spatial Gated Attention Block) inside residual groups (`ResGroup`);
-- **ADPF** (Adaptive Dual-Path Fusion), combining **HGAR** (High-Pass Gated Attention Refinement) with **LKAT** (Large-Kernel Attention Tail) to enhance fine pore boundaries and high-frequency rock textures.
+**CAHRNet** (Cross-Block Attention and High-Pass Refinement Network) is a deep learning super-resolution network designed for 2D digital rock $\mu$-CT images (carbonate and sandstone rocks) at ×2 and ×4 upscaling factors. It combines:
+- **HFRB** (High-Frequency Refinement Block), pairing **CSCA** (Cross-Block Shared Context Aggregation, including Local Depthwise Refinement **LDR**) with **SGAB** (Spatial Gated Attention Block) inside a residual group (`ResGroup`);
+- **ADPF** (Adaptive Detail-Preserving Fusion), combining **HPAR** (High-Pass Attention Refinement) with a parallel large-kernel structural residual branch (**LKAT**) to enhance fine pore boundaries and high-frequency rock textures.
 
 ---
 
@@ -20,12 +20,12 @@ Official PyTorch implementation for the manuscript:
 
 ```text
 CAHRNet/
-├── LICENSE                         # Apache License 2.0
+├── LICENSE                         # MIT License
 ├── README.md                       # Documentation and usage guide
 ├── requirements.txt                # Python package dependencies
 ├── archs/
 │   ├── __init__.py                 # Architecture auto-discovery
-│   └── CAHRNet_arch.py             # CAHRNet, HGAR, ADPF, CSCA, HFRB, LKAT, SGAB, ResGroup
+│   └── CAHRNet_arch.py             # CAHRNet, HPAR, ADPF, CSCA, HFRB, LKAT, SGAB, ResGroup
 ├── options/
 │   ├── train_CAHRNet_carbonate_x2.yml
 │   ├── train_CAHRNet_carbonate_x4.yml
@@ -52,7 +52,7 @@ CAHRNet/
 
 ## 3. Environment Setup
 
-The code has been verified with **Python >= 3.8** and **PyTorch >= 1.8** (tested on PyTorch 2.8.0).
+Experiments reported in the manuscript were trained on **Ubuntu 22.04** with **Python 3.12**, **PyTorch 2.6.0** (**CUDA 12.4**), and **BasicSR 1.3.3.3**. The codebase is compatible with **Python >= 3.8** and **PyTorch >= 1.8** (quick test verified on **PyTorch 2.8.0**).
 
 1. Clone this repository:
    ```bash
@@ -114,7 +114,7 @@ python quick_test.py --input path/to/lr.png --scale 4 --weights none
 
 ## 5. Full Training and Testing (DeepRock-SR)
 
-Full training and benchmark evaluation use **BasicSR** (`basicsr >= 1.3.5`).
+Full training and benchmark evaluation use **BasicSR** (`basicsr >= 1.3.3.3`; benchmark results in the manuscript were produced with BasicSR 1.3.3.3).
 
 ### 5.1 Dataset Preparation
 
@@ -183,7 +183,7 @@ python flops.py --scale 4 --height 320 --width 180
 ## 6. Contact & License
 
 - **Corresponding Author**: Dr. Yubo Zhang (`zhangyubo@nepu.edu.cn`)
-- **License**: Released under the [Apache License 2.0](LICENSE).
+- **License**: Released under the [MIT License](LICENSE).
 
 ## Acknowledgements
 
